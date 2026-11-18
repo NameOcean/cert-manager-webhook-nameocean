@@ -1,0 +1,67 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+      - run: make test
+      - run: make conformance
+      - uses: azure/setup-helm@v4
+      - run: make chart-lint
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      packages: write
+    steps:
+      - uses: actions/checkout@v5
+      - name: Version from the tag
+        run: echo "VERSION=${GITHUB_REF_NAME#v}" >> "$GITHUB_ENV"
+      - name: Chart version must match the tag
+        run: |
+          grep -qx "version: $VERSION" deploy/cert-manager-webhook-nameocean/Chart.yaml
+          grep -qx "appVersion: \"$VERSION\"" deploy/cert-manager-webhook-nameocean/Chart.yaml
+      - uses: docker/setup-qemu-action@v3
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: |
+            ghcr.io/nameocean/cert-manager-webhook-nameocean:${{ env.VERSION }}
+            ghcr.io/nameocean/cert-manager-webhook-nameocean:latest
+      - uses: azure/setup-helm@v4
+      - name: Push the chart
+        run: |
+          echo "${{ secrets.GITHUB_TOKEN }}" | helm registry login ghcr.io -u "${{ github.actor }}" --password-stdin
+          helm package deploy/cert-manager-webhook-nameocean
+          helm push "cert-manager-webhook-nameocean-$VERSION.tgz" oci://ghcr.io/nameocean/charts
+      - name: GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" "cert-manager-webhook-nameocean-$VERSION.tgz" --generate-notes \
+            --notes "Image: \`ghcr.io/nameocean/cert-manager-webhook-nameocean:$VERSION\`
+          Chart: \`helm install cert-manager-webhook-nameocean oci://ghcr.io/nameocean/charts/cert-manager-webhook-nameocean --version $VERSION -n cert-manager\`"
