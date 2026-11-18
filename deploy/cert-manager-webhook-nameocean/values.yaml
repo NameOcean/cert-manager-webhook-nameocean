@@ -1,0 +1,38 @@
+# The API group cert-manager calls the solver under. Issuers refer to it as
+# `webhook.groupName`; change it only if you run two copies of this chart.
+groupName: acme.nameocean.net
+
+certManager:
+  namespace: cert-manager
+  serviceAccountName: cert-manager
+
+# Namespaces whose Secrets the solver may read the API key from: cert-manager's own
+# namespace (where ClusterIssuers keep their secrets) and the namespace of every Issuer
+# that uses NameOcean. The solver gets `get` on Secrets there and nowhere else.
+secretNamespaces:
+  - cert-manager
+
+image:
+  repository: ghcr.io/nameocean/cert-manager-webhook-nameocean
+  tag: ""   # defaults to the chart's appVersion
+  pullPolicy: IfNotPresent
+
+replicaCount: 1
+
+nameOverride: ""
+fullnameOverride: ""
+
+service:
+  type: ClusterIP
+  port: 443
+
+resources:
+  requests:
+    cpu: 10m
+    memory: 32Mi
+  limits:
+    memory: 128Mi
+
+nodeSelector: {}
+tolerations: []
+affinity: {}

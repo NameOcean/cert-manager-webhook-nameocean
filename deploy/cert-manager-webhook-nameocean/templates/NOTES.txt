@@ -1,0 +1,21 @@
+The NameOcean DNS-01 solver is installed (group {{ .Values.groupName }}).
+
+1. Put an API key with the dns:read and dns:write scopes in a Secret
+   (https://nameocean.net/dashboard/api-keys/):
+
+   kubectl -n {{ .Values.certManager.namespace }} create secret generic nameocean-api-key --from-literal=api-key=no_live_...
+
+2. Use it in a ClusterIssuer:
+
+   solvers:
+     - dns01:
+         webhook:
+           groupName: {{ .Values.groupName }}
+           solverName: nameocean
+           config:
+             apiKeySecretRef:
+               name: nameocean-api-key
+               key: api-key
+
+The solver can read Secrets in: {{ join ", " .Values.secretNamespaces }}.
+An Issuer in another namespace needs that namespace added to secretNamespaces.
