@@ -4,7 +4,7 @@ description: cert-manager DNS-01 solver for NameOcean DNS
 type: application
 version: 0.1.0
 appVersion: "0.1.0"
-home: https://github.com/NameOcean/cert-manager-webhook-nameocean
+home: https://nameocean.net/developers/guides/letsencrypt-dns-01/
 sources:
   - https://github.com/NameOcean/cert-manager-webhook-nameocean
 keywords: [cert-manager, acme, dns01, nameocean, letsencrypt]
